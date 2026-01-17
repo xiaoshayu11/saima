@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>赛马 </title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; }
+        
+        body { 
+            background: radial-gradient(circle at center, #1e3a8a 0%, #0f172a 100%); 
+            min-height: 100vh; 
+            padding: 20px; 
+            color: #fff; 
+        }
+        
+        .container { 
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(10px);
+            border-radius: 24px; 
+            padding: 30px; 
+            max-width: 1100px; 
+            width: 100%; 
+            margin: 0 auto; 
+            box-shadow: 0 0 50px rgba(0,0,0,0.6); 
+            border: 1px solid rgba(255, 255, 255, 0.1); 
+        }
+        
+        .header-box { text-align: center; margin-bottom: 20px; }
+        h1 { font-size: 42px; color: #fbbf24; letter-spacing: 6px; text-shadow: 0 0 20px rgba(251, 191, 36, 0.4); }
+
+        /* 实时榜单 */
+        .rankings-section { 
+            background: rgba(30, 41, 59, 0.5); 
+            border-radius: 16px; padding: 15px; margin-bottom: 20px; 
+            border: 1px solid rgba(255,255,255,0.05); 
+        }
+        .rankings-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        .rank-box { 
+            background: rgba(15, 23, 42, 0.6); padding: 10px; border-radius: 12px; 
+            display: flex; align-items: center; justify-content: space-between; 
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .rank-num { 
+            background: #fbbf24; color: #000; width: 20px; height: 20px; 
+            border-radius: 4px; font-weight: bold; font-size: 12px; 
+            display: flex; justify-content: center; align-items: center; 
+        }
+
+        /* 赛道与实时播报 */
+        .track-area { 
+            position: relative; 
+            width: 100%; 
+            height: 480px; 
+            background: linear-gradient(to bottom, #14532d, #166534, #14532d); 
+            border: 6px solid #451a03; 
+            border-radius: 12px; 
+            overflow: hidden; 
+            margin: 15px 0; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        /* 赛场内播报标签（参考图片效果） */
+        .in-game-commentary {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #fbbf24;
+            color: #000;
+            padding: 8px 25px;
+            border-radius: 50px;
+            font-weight: bold;
+            font-size: 18px;
+            z-index: 100;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+            border: 2px solid #000;
+            display: none; /* 初始隐藏 */
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            from { transform: translateX(-50%) scale(0.5); opacity: 0; }
+            to { transform: translateX(-50%) scale(1); opacity: 1; }
+        }
+
+        .lane { height: 60px; border-bottom: 1px solid rgba(255,255,255,0.1); position: relative; width: 100%; }
+        .lane:nth-child(even) { background: rgba(0, 0, 0, 0.1); }
+        .start-line { position: absolute; left: 80px; width: 8px; height: 100%; background: #fff; opacity: 0.3; }
+        .finish-line { position: absolute; right: 80px; width: 8px; height: 100%; background: #ef4444; opacity: 0.3; }
+        
+        .horse { 
+            position: absolute; width: 60px; height: 50px; left: 80px; 
+            z-index: 10; display: flex; flex-direction: column; align-items: center; 
+            transition: left 0.05s linear; 
+        }
+        .horse-emoji { font-size: 38px; transform: scaleX(-1); transition: transform 0.2s; }
+        .horse-id { 
+            background: #fbbf24; color: #000; font-weight: bold; width: 20px; 
+            height: 20px; border-radius: 50%; font-size: 11px; 
+            display: flex; justify-content: center; align-items: center; 
+            margin-top: -8px; border: 2px solid #000; 
+        }
+        
+        .boost-fx { filter: drop-shadow(0 0 12px #4ade80) brightness(1.2); }
+        .stumble-fx { filter: drop-shadow(0 0 12px #f87171) grayscale(0.8); }
+        .winner-jump { animation: winnerJump 0.4s infinite; filter: drop-shadow(0 0 20px #fbbf24); }
+        @keyframes winnerJump { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+
+        .controls { margin-top: 20px; display: flex; justify-content: center; gap: 15px; }
+        button { 
+            padding: 12px 35px; font-size: 16px; font-weight: bold; border-radius: 8px; border: none; cursor: pointer; transition: 0.2s; 
+            background: #fbbf24; color: #000; box-shadow: 0 4px 0 #92400e;
+        }
+        button:hover:not(:disabled) { background: #fcd34d; }
+        button:disabled { background: #475569; color: #94a3b8; box-shadow: none; cursor: not-allowed; }
+
+        /* 历史记录板块 */
+        .history-section {
+            margin-top: 30px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .history-title { color: #94a3b8; font-size: 14px; margin-bottom: 10px; border-bottom: 1px solid #334155; padding-bottom: 5px; }
+        .history-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .history-table th { color: #fbbf24; text-align: left; padding: 8px; }
+        .history-table td { padding: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .tag-win { color: #fbbf24; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header-box">
+            <h1>🏇 赛马 🏇</h1>
+        </div>
+
+        <div class="rankings-section">
+            <div class="rankings-grid" id="rankGrid"></div>
+        </div>
+
+        <div class="track-area">
+            <div id="commentary" class="in-game-commentary"></div>
+            
+            <div class="start-line"></div>
+            <div class="finish-line"></div>
+            <div id="lanesContainer"></div>
+        </div>
+
+        <div class="controls">
+            <button id="btnStart">开始比赛</button>
+            <button id="btnReset" disabled>重置赛场</button>
+        </div>
+
+        <div class="history-section">
+            <div class="history-title">📜 历史战绩记录</div>
+            <table class="history-table">
+                <thead>
+                    <tr>
+                        <th>场次</th>
+                        <th>冠军 (🥇)</th>
+                        <th>亚军 (🥈)</th>
+                        <th>季军 (🥉)</th>
+                        <th>完整排名</th>
+                    </tr>
+                </thead>
+                <tbody id="historyBody">
+                    </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const btnStart = document.getElementById('btnStart');
+        const btnReset = document.getElementById('btnReset');
+        const rankGrid = document.getElementById('rankGrid');
+        const lanesContainer = document.getElementById('lanesContainer');
+        const commentary = document.getElementById('commentary');
+        const historyBody = document.getElementById('historyBody');
+
+        const REQUIRED_LAPS = 3; 
+        let horses = [];
+        let raceTimer = null;
+        let winnersOrder = [];
+        let isRacing = false;
+        let gameCount = 0;
+        let commentaryTimer = null;
+
+        function init() {
+            lanesContainer.innerHTML = '';
+            horses = [];
+            winnersOrder = [];
+            for(let i=1; i<=8; i++) {
+                const lane = document.createElement('div');
+                lane.className = 'lane';
+                const hDiv = document.createElement('div');
+                hDiv.className = 'horse';
+                hDiv.id = `h-${i}`;
+                hDiv.innerHTML = `<div class="horse-emoji" id="emoji-${i}">🐎</div><div class="horse-id">${i}</div>`;
+                lane.appendChild(hDiv);
+                lanesContainer.appendChild(lane);
+
+                horses.push({
+                    id: i,
+                    el: hDiv,
+                    emojiEl: document.getElementById(`emoji-${i}`),
+                    pos: 80,
+                    dir: 1, 
+                    laps: 0,
+                    finished: false,
+                    score: 0,
+                    status: 'normal',
+                    statusTime: 0
+                });
+            }
+            updateRankings();
+        }
+
+        // 赛场内播报逻辑
+        function speak(msg) {
+            commentary.textContent = msg;
+            commentary.style.display = 'block';
+            clearTimeout(commentaryTimer);
+            commentaryTimer = setTimeout(() => {
+                commentary.style.display = 'none';
+            }, 2500); // 2.5秒后消失
+        }
+
+        function updateRankings() {
+            const sorted = [...horses].sort((a, b) => b.score - a.score);
+            rankGrid.innerHTML = sorted.map((h, i) => `
+                <div class="rank-box">
+                    <div class="rank-num">${i+1}</div>
+                    <div style="font-weight:bold">${h.id}号马</div>
+                    <div style="font-size: 11px; color: ${h.finished?'#4ade80':'#fbbf24'}">
+                        ${h.finished ? '已完赛' : '第 ' + (h.laps + 1) + ' 圈'}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function saveHistory() {
+            gameCount++;
+            const row = document.createElement('tr');
+            const fullRank = winnersOrder.map(h => h.id).join(' → ');
+            row.innerHTML = `
+                <td>第 ${gameCount} 局</td>
+                <td class="tag-win">${winnersOrder[0].id} 号</td>
+                <td>${winnersOrder[1].id} 号</td>
+                <td>${winnersOrder[2].id} 号</td>
+                <td style="color: #64748b">${fullRank}</td>
+            `;
+            historyBody.prepend(row); // 最新的放在最上面
+        }
+
+        function gameLoop() {
+            const trackW = lanesContainer.offsetWidth - 160;
+
+            horses.forEach(h => {
+                if(h.finished) return;
+
+                let speed = Math.random() * 2 + 6.5;
+
+                if(h.statusTime > 0) {
+                    h.statusTime--;
+                    if(h.status === 'boost') speed *= 1.8;
+                    if(h.status === 'slow') speed *= 0.4;
+                    if(h.statusTime === 0) {
+                        h.status = 'normal';
+                        h.el.classList.remove('boost-fx', 'stumble-fx');
+                    }
+                } else {
+                    const rand = Math.random();
+                    if(rand < 0.005) {
+                        h.status = 'boost'; h.statusTime = 30;
+                        h.el.classList.add('boost-fx');
+                        speak(`${h.id}号马 冲刺中！势不可挡！`);
+                    } else if(rand < 0.008) {
+                        h.status = 'slow'; h.statusTime = 20;
+                        h.el.classList.add('stumble-fx');
+                        speak(`${h.id}号马 踩到泥坑，速度受阻！`);
+                    }
+                }
+
+                h.pos += speed * h.dir;
+
+                if(h.dir === 1 && h.pos >= trackW + 80) {
+                    h.pos = trackW + 80; h.dir = -1;
+                    h.emojiEl.style.transform = "scaleX(1)"; 
+                } else if(h.dir === -1 && h.pos <= 80) {
+                    h.pos = 80; h.dir = 1;
+                    h.emojiEl.style.transform = "scaleX(-1)";
+                    h.laps++;
+                    if(h.laps >= REQUIRED_LAPS) {
+                        h.finished = true;
+                        h.score = 999999 - winnersOrder.length; 
+                        winnersOrder.push(h);
+                        if(winnersOrder.length === 1) {
+                            h.el.classList.add('winner-jump');
+                            speak(`🎉 冠军产生！${h.id}号马 夺得头魁！`);
+                        }
+                    }
+                }
+                h.el.style.left = h.pos + 'px';
+
+                if(!h.finished) {
+                    let lapProgress = h.dir === 1 ? (h.pos - 80) : (trackW + (trackW - (h.pos - 80)));
+                    h.score = (h.laps * trackW * 2) + lapProgress;
+                }
+            });
+
+            updateRankings();
+
+            if(winnersOrder.length >= 8) {
+                clearInterval(raceTimer);
+                isRacing = false;
+                btnReset.disabled = false;
+                saveHistory();
+            }
+        }
+
+        btnStart.onclick = () => {
+            isRacing = true;
+            btnStart.disabled = true;
+            btnReset.disabled = true;
+            speak("各位观众，比赛正式开始！");
+            raceTimer = setInterval(gameLoop, 50);
+        };
+
+        btnReset.onclick = () => {
+            init();
+            btnStart.disabled = false;
+            btnReset.disabled = true;
+            commentary.style.display = 'none';
+        };
+
+        init();
+        window.onresize = init;
+    </script>
+</body>
+</html>
